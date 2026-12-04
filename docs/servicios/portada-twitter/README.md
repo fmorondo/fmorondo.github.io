@@ -14,9 +14,10 @@
 3. Genera una composicion en canvas:
   - fondo usando la franja superior con opacidad configurable
   - primer plano con la portada completa ajustada por alto
-4. El boton principal:
-  - copia un texto con la fecha actual de Madrid y una URL fija
-  - descarga un JPG `portada_474x250.jpg`
+4. Dos botones (el PDF se sube una sola vez); ambos copian un texto con la fecha actual de Madrid y una URL fija:
+  - "Copiar texto + descargar portada reducida": descarga `portada_474x250.jpg` (servicio anterior, se mantiene de momento)
+  - "Copiar texto + descargar portada vertical": descarga `portada_1920.jpg`, portada integra a 1920 px de ancho y alto proporcional
+5. Los ajustes de la version reducida (franja, opacidad, margen) estan colapsados en un desplegable; la calidad JPG es comun a ambos.
 
 ## Implementacion
 
