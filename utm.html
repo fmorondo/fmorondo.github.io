@@ -4,15 +4,33 @@
   <meta charset="UTF-8">
   <script src="auth-check.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Generador de URLs UTM con is.gd</title>
+  <title>Generador de URLs UTM y acortador (dnav.es)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <div class="brand">🔗 Generador de URLs UTM</div>
+    <div class="brand">🔗 Generador de URLs UTM y acortador</div>
   </header>
 
   <main>
+    <div class="card stack">
+      <h1 class="title">Solo acortar una URL</h1>
+
+      <label for="url-corta">URL a acortar (sin UTM):</label>
+      <input type="text" id="url-corta" placeholder="https://www.diariodenavarra.es/...">
+
+      <div class="row">
+        <button id="btn-solo-acortar" type="button">Acortar</button>
+      </div>
+
+      <div class="stack hidden" id="solo-acortar-resultado">
+        <div class="result" id="solo-acortar-url"></div>
+        <div class="row">
+          <button id="btn-solo-copiar" type="button">Copiar</button>
+        </div>
+      </div>
+    </div>
+
     <div class="card stack">
       <h1 class="title">Crear enlaces UTM</h1>
 
@@ -36,32 +54,39 @@
     .error-feedback { margin-top: 0.2rem; font-size: 0.9rem; color: #d63384; }
   </style>
   <script>
+    
+    const ENDPOINT_ACORTADOR = 'https://its.diariodenavarra.es/fmorondo/shortio_endpoint/';
+
     async function acortar(url) {
-      const encoded = encodeURIComponent(url);
-      const endpoints = [
-        `https://is.gd/create.php?format=json&url=${encoded}`,
-        `https://v.gd/create.php?format=json&url=${encoded}`
-      ];
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
 
-      for (const endpoint of endpoints) {
-        try {
-          const resp = await fetch(endpoint);
-          if (!resp.ok) continue;
-          const text = await resp.text();
-          try {
-            const data = JSON.parse(text);
-            if (data && data.shorturl) return data.shorturl;
-          } catch {
-            // Some endpoints may return plain text, try as URL
-            if (text.startsWith('http')) return text.trim();
-          }
-        } catch (err) {
-          console.warn('Acortador falló en endpoint', endpoint, err);
+      try {
+        const resp = await fetch(ENDPOINT_ACORTADOR, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+          signal: controller.signal
+        });
+
+        if (!resp.ok) {
+          console.warn('El acortador respondió', resp.status);
+          return null;
         }
-      }
 
-      console.warn('No se pudo acortar la URL, se conserva original');
-      return url;
+        const data = await resp.json();
+        if (data && typeof data.shorturl === 'string' && data.shorturl.startsWith('http')) {
+          return data.shorturl;
+        }
+
+        console.warn('Respuesta inesperada del acortador', data);
+        return null;
+      } catch (err) {
+        console.warn('No se pudo contactar con el acortador', err);
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     function addUtmParams(baseUrl, params) {
@@ -87,6 +112,7 @@
         nodo.className = error ? 'error-feedback' : 'copy-feedback';
         contenedor.appendChild(nodo);
       }
+      nodo.className = error ? 'error-feedback' : 'copy-feedback';
       nodo.textContent = mensaje;
       setTimeout(() => { nodo.textContent = ''; }, 1600);
     }
@@ -107,8 +133,8 @@
       boton.disabled = false;
       boton.textContent = 'Acortar';
 
-      if (urlCorta === urlOriginal) {
-        showFeedback(caja.parentElement, 'is.gd/v.gd temporalmente no disponibles. No se pudo acortar. Se mantiene URL original.', true);
+      if (!urlCorta) {
+        showFeedback(caja.parentElement, 'short.io no está disponible. No se pudo acortar. Se mantiene la URL original.', true);
         return;
       }
 
@@ -168,6 +194,40 @@
       btnGlobal.textContent = 'Acortar todo';
     }
 
+    async function soloAcortar() {
+      const input = document.getElementById('url-corta');
+      const boton = document.getElementById('btn-solo-acortar');
+      const panel = document.getElementById('solo-acortar-resultado');
+      const caja = document.getElementById('solo-acortar-url');
+      const contenedor = boton.closest('.card');
+      const url = input.value.trim();
+
+      panel.classList.add('hidden');
+      caja.textContent = '';
+
+      let valida = false;
+      try { valida = /^https?:$/.test(new URL(url).protocol); } catch (err) {}
+      if (!valida) {
+        showFeedback(contenedor, 'Introduce una URL válida que empiece por http:// o https://', true);
+        return;
+      }
+
+      boton.disabled = true;
+      boton.textContent = 'Acortando...';
+      const urlCorta = await acortar(url);
+      boton.disabled = false;
+      boton.textContent = 'Acortar';
+
+      if (!urlCorta) {
+        showFeedback(contenedor, 'short.io no está disponible. No se pudo acortar la URL.', true);
+        return;
+      }
+
+      caja.textContent = urlCorta;
+      panel.classList.remove('hidden');
+      showFeedback(contenedor, 'URL acortada ✅');
+    }
+
     function generar() {
       const urls = document.getElementById('urls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
       const section = document.getElementById('section').value.trim();
@@ -195,6 +255,9 @@
       });
     }
 
+    document.getElementById('btn-solo-acortar').addEventListener('click', soloAcortar);
+    document.getElementById('url-corta').addEventListener('keydown', e => { if (e.key === 'Enter') soloAcortar(); });
+    document.getElementById('btn-solo-copiar').addEventListener('click', () => copiar('solo-acortar-url'));
     document.getElementById('btn-generar').addEventListener('click', generar);
     document.getElementById('btn-acortar-todo').addEventListener('click', acortarTodo);
   </script>

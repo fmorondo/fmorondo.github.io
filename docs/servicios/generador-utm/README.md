@@ -3,10 +3,16 @@
 ## Resumen
 
 - Entrada: `utm.html`
-- Tipo: utilidad HTML estatico con uso de acortadores publicos
-- Funcion: generar variantes UTM por canal y permitir su acortado
+- Tipo: utilidad HTML estatico que acorta mediante un endpoint propio (short.io, dominio `dnav.es`)
+- Funcion: acortar una URL suelta, o generar variantes UTM por canal y acortarlas
 
 ## Flujo funcional
+
+### Solo acortar una URL
+
+La tarjeta superior acorta una unica URL sin anadir UTM. Si short.io no responde, muestra un error y no devuelve resultado.
+
+### Generar UTM
 
 1. El usuario pega una o varias URLs, una por linea.
 2. Introduce una seccion que se reutiliza como `utm_campaign`.
@@ -25,8 +31,7 @@
 
 ## Integraciones externas
 
-- `https://is.gd/create.php`
-- `https://v.gd/create.php`
+- `https://its.diariodenavarra.es/fmorondo/shortio_endpoint/` (POST `{url}` -> `{shorturl}`): proxy que guarda la API key de short.io; el frontend no lleva credenciales.
 
 ## Parametros generados
 
@@ -34,6 +39,6 @@ Cada configuracion fija `utm_source`, `utm_medium` y otros campos como `utm_cont
 
 ## Riesgos y limites
 
-- Depende de servicios publicos de acortado sin autenticacion ni SLA.
+- Depende de la disponibilidad del endpoint propio y de short.io.
 - Si una URL no es valida, `addUtmParams` la devuelve sin cambios.
 - El nombre `linkedIn` y `Whatsapp` se mantiene tal cual en el codigo; si hay convenciones analiticas estrictas, habria que revisarlo.
